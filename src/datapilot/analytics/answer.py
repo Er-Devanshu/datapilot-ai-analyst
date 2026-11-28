@@ -6,6 +6,10 @@ from datapilot.analytics.answer_validation import (
     AnswerValidationResult,
     AnswerValidator,
 )
+from datapilot.analytics.claim_grounding import (
+    ClaimGroundingResult,
+    ClaimGroundingValidator,
+)
 from datapilot.analytics.evidence import Evidence
 from datapilot.llm.local import LocalLLM
 
@@ -18,6 +22,7 @@ class AnswerComposerResult:
     answer: str
     model_name: str
     validation: AnswerValidationResult | None = None
+    claim_grounding: ClaimGroundingResult | None = None
 
 
 class AnswerComposer:
@@ -134,10 +139,16 @@ ANSWER QUALITY:
         self,
         llm: LocalLLM,
         validator: AnswerValidator | None = None,
+        claim_grounding_validator: ClaimGroundingValidator | None = None,
     ) -> None:
         self.llm = llm
         self.validator = (
             validator if validator is not None else AnswerValidator()
+        )
+        self.claim_grounding_validator = (
+            claim_grounding_validator
+            if claim_grounding_validator is not None
+            else ClaimGroundingValidator()
         )
 
     def compose(
@@ -146,6 +157,9 @@ ANSWER QUALITY:
         evidence: Evidence,
     ) -> AnswerComposerResult:
         """Compose an answer and validate it against supplied evidence."""
+
+        if not isinstance(question, str):
+            raise TypeError("Question must be a string.")
 
         question = question.strip()
 
@@ -176,8 +190,14 @@ ANSWER QUALITY:
         if not answer:
             raise RuntimeError("The LLM returned an empty answer.")
 
-        # Validation is non-blocking. It never rewrites the answer.
+        # Both validation layers are non-blocking. Neither rewrites
+        # the answer or changes the existing answer-validation contract.
         validation = self.validator.validate(
+            answer=answer,
+            evidence=evidence,
+        )
+
+        claim_grounding = self.claim_grounding_validator.validate(
             answer=answer,
             evidence=evidence,
         )
@@ -187,6 +207,7 @@ ANSWER QUALITY:
             answer=answer,
             model_name=model_name,
             validation=validation,
+            claim_grounding=claim_grounding,
         )
 
     def _build_prompt(

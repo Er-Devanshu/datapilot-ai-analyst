@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import re
@@ -6,6 +7,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from datapilot.analytics.evidence import Evidence
+from datapilot.analytics.facts import (
+    EvidenceFact,
+    EvidenceFactRegistry,
+    EvidenceFactType,
+)
 from datapilot.analytics.period import PeriodComparison
 from datapilot.analytics.root_cause import RootCauseResult
 from datapilot.analytics.trend import TrendResult
@@ -72,6 +78,12 @@ class EvidenceNumericValues:
 
 _PERCENT_FIELD_PATTERN = re.compile(r"percent|percentage", re.IGNORECASE)
 
+_PERCENT_FACT_TYPES = {
+    EvidenceFactType.PERCENTAGE_CHANGE,
+    EvidenceFactType.PERCENTAGE_VARIANCE,
+    EvidenceFactType.CONTRIBUTION_PERCENTAGE,
+}
+
 _IGNORED_NUMERIC_FIELDS = {
     "row_count",
     "count",
@@ -84,19 +96,67 @@ _DATE_PATTERN = re.compile(
     r"|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\b"
 )
 
-# Currency codes may be adjacent to digits (for example, USD120).
-# Ambiguous standalone "$" and "¥" symbols are deliberately excluded.
+_NUMBER_PATTERN = re.compile(
+    r"(?<![\w.-])"
+    r"[-+]?"
+    r"(?:"
+    r"\d{1,2}(?:,\d{2})*,\d{3}"
+    r"|"
+    r"\d{1,3}(?:,\d{3})+"
+    r"|"
+    r"\d+"
+    r")"
+    r"(?:\.\d+)?"
+    r"(?![\w,])"
+    r"(?:\s*%)?"
+)
+
 _CURRENCY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "INR",
-        re.compile(r"₹|(?<![A-Za-z])INR(?![A-Za-z])|(?<![A-Za-z])Rs\.?(?![A-Za-z])|(?<![A-Za-z])rupees?(?![A-Za-z])", re.IGNORECASE),
+        re.compile(
+            r"₹|(?<![A-Za-z])INR(?![A-Za-z])|"
+            r"(?<![A-Za-z])Rs\.?(?![A-Za-z])|"
+            r"(?<![A-Za-z])rupees?(?![A-Za-z])",
+            re.IGNORECASE,
+        ),
     ),
-    ("CAD", re.compile(r"(?<![A-Za-z])C\$(?![A-Za-z])|(?<![A-Za-z])CAD(?![A-Za-z])", re.IGNORECASE)),
-    ("AUD", re.compile(r"(?<![A-Za-z])A\$(?![A-Za-z])|(?<![A-Za-z])AUD(?![A-Za-z])", re.IGNORECASE)),
-    ("USD", re.compile(r"(?<![A-Za-z])US\$(?![A-Za-z])|(?<![A-Za-z])USD(?![A-Za-z])", re.IGNORECASE)),
-    ("EUR", re.compile(r"€|(?<![A-Za-z])EUR(?![A-Za-z])", re.IGNORECASE)),
-    ("GBP", re.compile(r"£|(?<![A-Za-z])GBP(?![A-Za-z])", re.IGNORECASE)),
-    ("JPY", re.compile(r"(?<![A-Za-z])JPY(?![A-Za-z])", re.IGNORECASE)),
+    (
+        "CAD",
+        re.compile(
+            r"(?<![A-Za-z])C\$(?![A-Za-z])|"
+            r"(?<![A-Za-z])CAD(?![A-Za-z])",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "AUD",
+        re.compile(
+            r"(?<![A-Za-z])A\$(?![A-Za-z])|"
+            r"(?<![A-Za-z])AUD(?![A-Za-z])",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "USD",
+        re.compile(
+            r"(?<![A-Za-z])US\$(?![A-Za-z])|"
+            r"(?<![A-Za-z])USD(?![A-Za-z])",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "EUR",
+        re.compile(r"€|(?<![A-Za-z])EUR(?![A-Za-z])", re.IGNORECASE),
+    ),
+    (
+        "GBP",
+        re.compile(r"£|(?<![A-Za-z])GBP(?![A-Za-z])", re.IGNORECASE),
+    ),
+    (
+        "JPY",
+        re.compile(r"(?<![A-Za-z])JPY(?![A-Za-z])", re.IGNORECASE),
+    ),
 )
 
 _DIRECTION_GROUPS = {
@@ -283,7 +343,9 @@ def extract_evidence_numeric_values(
     )
 
 
-def extract_answer_numbers(answer: str) -> tuple[tuple[str, Decimal, bool], ...]:
+def extract_answer_numbers(
+    answer: str,
+) -> tuple[tuple[str, Decimal, bool], ...]:
     """Extract numeric mentions while excluding dates and identifiers."""
 
     if not isinstance(answer, str):
@@ -294,24 +356,9 @@ def extract_answer_numbers(answer: str) -> tuple[tuple[str, Decimal, bool], ...]
         for match in _DATE_PATTERN.finditer(answer)
     ]
 
-    number_pattern = re.compile(
-        r"(?<![\w.-])"
-        r"[-+]?"
-        r"(?:"
-        r"\d{1,2}(?:,\d{2})*,\d{3}"
-        r"|"
-        r"\d{1,3}(?:,\d{3})+"
-        r"|"
-        r"\d+"
-        r")"
-        r"(?:\.\d+)?"
-        r"(?![\w,])"
-        r"(?:\s*%)?"
-    )
-
     extracted: list[tuple[str, Decimal, bool]] = []
 
-    for match in number_pattern.finditer(answer):
+    for match in _NUMBER_PATTERN.finditer(answer):
         start, end = match.span()
 
         if any(
@@ -452,8 +499,261 @@ def _is_root_cause_evidence_present(evidence: Evidence) -> bool:
     )
 
 
+def _normalize_metric_name(metric: str) -> str:
+    """Normalize a metric name without inventing aliases."""
+
+    return " ".join(re.findall(r"[a-z0-9]+", metric.casefold()))
+
+
+def _metric_pattern(metric: str) -> re.Pattern[str] | None:
+    """Build a boundary-aware pattern for an exact normalized metric name."""
+
+    normalized = _normalize_metric_name(metric)
+    if not normalized:
+        return None
+
+    tokens = normalized.split()
+    body = r"[\W_]+".join(re.escape(token) for token in tokens)
+
+    return re.compile(
+        rf"(?<![A-Za-z0-9]){body}(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )
+
+
+def _claim_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Split text into claim clauses without splitting decimal numbers."""
+
+    boundary_pattern = re.compile(
+        r"(?<!\d)[.!?;]+"
+        r"|[.!?](?!\d)"
+        r"|\n+"
+        r"|\s+\b(?:and|but|while|whereas)\b\s+"
+        r"|,\s+(?=[A-Za-z])",
+        re.IGNORECASE,
+    )
+
+    spans: list[tuple[int, int]] = []
+    start = 0
+
+    for match in boundary_pattern.finditer(text):
+        end = match.start()
+        if text[start:end].strip():
+            spans.append((start, end))
+        start = match.end()
+
+    if text[start:].strip():
+        spans.append((start, len(text)))
+
+    return tuple(spans)
+
+
+def _clause_for_position(
+    answer: str,
+    position: int,
+) -> str:
+    """Return the claim clause containing a character position."""
+
+    for start, end in _claim_spans(answer):
+        if start <= position < end:
+            return answer[start:end]
+
+    return answer
+
+
+def _metrics_in_clause(
+    clause: str,
+    metric_names: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Find exact metric names mentioned in one claim clause."""
+
+    matched: list[str] = []
+
+    for metric in metric_names:
+        pattern = _metric_pattern(metric)
+        if pattern is not None and pattern.search(clause):
+            matched.append(metric)
+
+    return tuple(matched)
+
+
+def _fact_is_percentage(fact: EvidenceFact) -> bool:
+    """Determine whether a registry fact represents a percentage."""
+
+    return fact.fact_type in _PERCENT_FACT_TYPES
+
+
+def _percentage_roles_in_claim(
+    clause: str,
+) -> frozenset[EvidenceFactType]:
+    """Identify percentage fact roles explicitly expressed by a claim."""
+
+    roles: set[EvidenceFactType] = set()
+
+    if re.search(
+        r"\b(?:percentage|percent)\s+change\b"
+        r"|\b(?:increas|decreas|ris|grew|growth|declin|fell|drop)",
+        clause,
+        re.IGNORECASE,
+    ):
+        roles.add(EvidenceFactType.PERCENTAGE_CHANGE)
+
+    if re.search(
+        r"\b(?:percentage|percent)\s+variance\b|\bvariance\b",
+        clause,
+        re.IGNORECASE,
+    ):
+        roles.add(EvidenceFactType.PERCENTAGE_VARIANCE)
+
+    if re.search(
+        r"\bcontribution\b|\bshare\b|\baccounted for\b|\bcontributed\b",
+        clause,
+        re.IGNORECASE,
+    ):
+        roles.add(EvidenceFactType.CONTRIBUTION_PERCENTAGE)
+
+    return frozenset(roles)
+
+
+def _facts_for_metric(
+    registry: EvidenceFactRegistry,
+    metric: str,
+    is_percentage: bool,
+    percentage_roles: frozenset[EvidenceFactType] | None = None,
+) -> tuple[EvidenceFact, ...]:
+    """Return facts for one metric and the claimed semantic type."""
+
+    normalized_metric = _normalize_metric_name(metric)
+
+    facts = tuple(
+        fact
+        for fact in registry.facts
+        if fact.metric is not None
+        and _normalize_metric_name(fact.metric) == normalized_metric
+    )
+
+    if not is_percentage:
+        return tuple(
+            fact for fact in facts
+            if not _fact_is_percentage(fact)
+        )
+
+    if percentage_roles is None:
+        return tuple(
+            fact for fact in facts
+            if _fact_is_percentage(fact)
+        )
+
+    return tuple(
+        fact
+        for fact in facts
+        if fact.fact_type in percentage_roles
+    )
+
+
+def _validate_metric_number(
+    *,
+    metric: str,
+    original: str,
+    number: Decimal,
+    is_percentage: bool,
+    registry: EvidenceFactRegistry,
+    percentage_roles: frozenset[EvidenceFactType] | None = None,
+) -> AnswerValidationIssue | None:
+    """Validate a numeric claim against facts for its identified metric."""
+
+    own_facts = _facts_for_metric(
+        registry,
+        metric,
+        is_percentage,
+        percentage_roles,
+    )
+
+    all_metric_facts = tuple(
+        fact
+        for fact in registry.facts
+        if fact.metric is not None
+        and _normalize_metric_name(fact.metric)
+        == _normalize_metric_name(metric)
+    )
+
+    # A percentage claim must identify its semantic role when the metric
+    # has percentage facts. Absolute facts do not remove this requirement.
+    if (
+        is_percentage
+        and any(_fact_is_percentage(fact) for fact in all_metric_facts)
+        and not percentage_roles
+    ):
+        return AnswerValidationIssue(
+            code="unsupported_metric_value",
+            message=(
+                f"The percentage {original} does not identify a supported "
+                f"percentage measure for metric {metric}."
+            ),
+            offending_text=original,
+        )
+
+    # No matching metric-level facts: retain legacy global validation.
+    if not own_facts:
+        return None
+
+    own_values = {fact.value for fact in own_facts}
+    if number in own_values:
+        return None
+
+    other_metric_values = {
+        fact.value
+        for fact in registry.facts
+        if fact.metric is not None
+        and _normalize_metric_name(fact.metric)
+        != _normalize_metric_name(metric)
+        and (
+            fact.fact_type in (percentage_roles or frozenset())
+            if is_percentage
+            else not _fact_is_percentage(fact)
+        )
+    }
+
+    semantic_type = "percentage" if is_percentage else "absolute value"
+
+    if number in other_metric_values:
+        return AnswerValidationIssue(
+            code="metric_value_mismatch",
+            message=(
+                f"The {semantic_type} {original} is supported by a different "
+                f"metric, but not by {metric}."
+            ),
+            offending_text=original,
+        )
+
+    return AnswerValidationIssue(
+        code="unsupported_metric_value",
+        message=(
+            f"The {semantic_type} {original} is not supported by the "
+            f"available evidence for metric {metric}."
+        ),
+        offending_text=original,
+    )
+
+
+def _metric_claim_for_number(
+    answer: str,
+    number_start: int,
+    metric_names: tuple[str, ...],
+) -> tuple[str | None, str]:
+    """Identify a metric only when exactly one occurs in the number's clause."""
+
+    clause = _clause_for_position(answer, number_start)
+    matches = _metrics_in_clause(clause, metric_names)
+
+    if len(matches) != 1:
+        return None, clause
+
+    return matches[0], clause
+
+
 class AnswerValidator:
-    """Validate numerical, directional, currency, and causal claims."""
+    """Validate numerical, metric-level, directional, currency, and causal claims."""
 
     def validate(
         self,
@@ -473,9 +773,100 @@ class AnswerValidator:
 
         issues: list[AnswerValidationIssue] = []
         numeric_evidence = extract_evidence_numeric_values(evidence)
-        seen_numeric: set[tuple[str, str]] = set()
+        registry = EvidenceFactRegistry.from_executions(
+            evidence.analytics_executions
+        )
 
-        for original, number, is_percentage in extract_answer_numbers(answer):
+        metric_names = tuple(
+            dict.fromkeys(
+                fact.metric
+                for fact in registry.facts
+                if fact.metric is not None
+            )
+        )
+
+        seen_numeric: set[tuple[str, ...]] = set()
+        date_spans = [
+            match.span()
+            for match in _DATE_PATTERN.finditer(answer)
+        ]
+
+        for match in _NUMBER_PATTERN.finditer(answer):
+            start, end = match.span()
+
+            if any(
+                start < date_end and end > date_start
+                for date_start, date_end in date_spans
+            ):
+                continue
+
+            original = match.group().strip()
+            is_percentage = original.endswith("%")
+            normalized = original.removesuffix("%").strip().replace(",", "")
+
+            try:
+                number = Decimal(normalized)
+            except InvalidOperation:
+                continue
+
+            if not number.is_finite():
+                continue
+
+            metric, clause = _metric_claim_for_number(
+                answer,
+                start,
+                metric_names,
+            )
+
+            if metric is not None:
+                percentage_roles = (
+                    _percentage_roles_in_claim(clause)
+                    if is_percentage
+                    else None
+                )
+
+                metric_issue = _validate_metric_number(
+                    metric=metric,
+                    original=original,
+                    number=number,
+                    is_percentage=is_percentage,
+                    registry=registry,
+                    percentage_roles=percentage_roles,
+                )
+
+                if metric_issue is not None:
+                    issue_key = (
+                        metric_issue.code,
+                        original,
+                        metric,
+                    )
+                    if issue_key not in seen_numeric:
+                        seen_numeric.add(issue_key)
+                        issues.append(metric_issue)
+                    continue
+
+                # A metric-specific fact has already validated this number.
+                if _facts_for_metric(
+                    registry,
+                    metric,
+                    is_percentage,
+                    percentage_roles,
+                ):
+                    continue
+
+                # A percentage with known metric-level percentage facts but
+                # no explicit semantic role is not eligible for global fallback.
+                metric_has_percentage_facts = any(
+                    fact.metric is not None
+                    and _normalize_metric_name(fact.metric)
+                    == _normalize_metric_name(metric)
+                    and _fact_is_percentage(fact)
+                    for fact in registry.facts
+                )
+
+                if is_percentage and metric_has_percentage_facts:
+                    continue
+
             evidence_values = (
                 numeric_evidence.percentage_values
                 if is_percentage
@@ -490,7 +881,9 @@ class AnswerValidator:
                 if is_percentage
                 else "unsupported_number"
             )
-            semantic_type = "percentage" if is_percentage else "absolute value"
+            semantic_type = (
+                "percentage" if is_percentage else "absolute value"
+            )
             issue_key = (code, original)
 
             if issue_key in seen_numeric:
@@ -543,7 +936,10 @@ class AnswerValidator:
 
                 for pattern in patterns:
                     for match in pattern.finditer(unquoted_answer):
-                        if _is_negated_claim(unquoted_answer, match.start()):
+                        if _is_negated_claim(
+                            unquoted_answer,
+                            match.start(),
+                        ):
                             continue
 
                         issues.append(
@@ -562,7 +958,10 @@ class AnswerValidator:
         if _is_root_cause_evidence_present(evidence):
             for pattern in _CAUSAL_PATTERNS:
                 for match in pattern.finditer(unquoted_answer):
-                    if _is_negated_claim(unquoted_answer, match.start()):
+                    if _is_negated_claim(
+                        unquoted_answer,
+                        match.start(),
+                    ):
                         continue
 
                     issues.append(
