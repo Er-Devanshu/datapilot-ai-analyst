@@ -1,26 +1,30 @@
-
 <div align="center">
 
 # DataPilot
 
-### The Open-Source AI Data Analyst
+### A Local-First, Agentic AI Data Analyst
 
-**From natural-language questions to validated, evidence-backed business insights.**
+**From natural-language questions to validated SQL, deterministic analytics, and evidence-grounded answers.**
 
-An agentic data analytics system that combines local LLM inference, SQL generation and validation, deterministic analytical execution, structured evidence, and automated visualization.
-
-<br/>
-
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C?style=for-the-badge)](https://www.langchain.com/langgraph)
-[![DuckDB](https://img.shields.io/badge/Database-DuckDB-FFF000?style=for-the-badge&logo=duckdb&logoColor=black)](https://duckdb.org/)
-[![MLX](https://img.shields.io/badge/Inference-Apple_MLX-black?style=for-the-badge&logo=apple)](https://github.com/ml-explore/mlx)
-[![SQLGlot](https://img.shields.io/badge/SQL-SQLGlot-4479A1?style=for-the-badge)](https://sqlglot.com/)
-[![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?style=for-the-badge&logo=plotly)](https://plotly.com/)
+DataPilot is a modular AI analytics system that combines local language-model inference, schema-aware SQL generation, deterministic analytical execution, structured evidence, and claim-level answer grounding.
 
 <br/>
 
-**[Architecture](#-architecture) · [Capabilities](#-core-capabilities) · [Quick Start](#-quick-start) · [Roadmap](#-roadmap) · [Contributing](#-contributing)**
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C?style=flat-square)](https://www.langchain.com/langgraph)
+[![DuckDB](https://img.shields.io/badge/Analytics_Database-DuckDB-FFF000?style=flat-square&logo=duckdb&logoColor=black)](https://duckdb.org/)
+[![Apple MLX](https://img.shields.io/badge/Inference-Apple_MLX-black?style=flat-square&logo=apple)](https://github.com/ml-explore/mlx)
+[![SQLGlot](https://img.shields.io/badge/SQL_Parsing-SQLGlot-4479A1?style=flat-square)](https://sqlglot.com/)
+[![Plotly](https://img.shields.io/badge/Visualization-Plotly-3F4F75?style=flat-square&logo=plotly)](https://plotly.com/)
+[![Tests](https://img.shields.io/badge/Tests-540_passing-success?style=flat-square)](#testing)
+
+<br/>
+
+[Architecture](#architecture) ·
+[Capabilities](#capabilities) ·
+[Quick Start](#quick-start) ·
+[Evidence Model](#evidence-and-claim-grounding) ·
+[Development](#development)
 
 </div>
 
@@ -28,178 +32,196 @@ An agentic data analytics system that combines local LLM inference, SQL generati
 
 ## Table of Contents
 
-- [Introduction](#-introduction)
-- [Why DataPilot?](#-why-datapilot)
-- [Core Capabilities](#-core-capabilities)
-- [Architecture](#-architecture)
-- [How It Works](#-how-it-works)
-- [Technology Stack](#-technology-stack)
-- [Quick Start](#-quick-start)
-- [Example Usage](#-example-usage)
-- [Sample Dataset](#-sample-dataset)
-- [Trust, Validation and Security](#-trust-validation-and-security)
-- [Project Structure](#-project-structure)
-- [Testing](#-testing)
-- [Development Status](#-development-status)
-- [Roadmap](#-roadmap)
-- [Contributing](#-contributing)
-- [License](#-license)
+- [Overview](#overview)
+- [Engineering Principles](#engineering-principles)
+- [Capabilities](#capabilities)
+- [Architecture](#architecture)
+- [Execution Lifecycle](#execution-lifecycle)
+- [Evidence and Claim Grounding](#evidence-and-claim-grounding)
+- [Technology Stack](#technology-stack)
+- [Quick Start](#quick-start)
+- [Example Usage](#example-usage)
+- [Synthetic Dataset](#synthetic-dataset)
+- [Security and Validation](#security-and-validation)
+- [Repository Structure](#repository-structure)
+- [Testing](#testing)
+- [Implementation Status](#implementation-status)
+- [Development Direction](#development-direction)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
-## 🔎 Introduction
+## Overview
 
-Business intelligence should not require every user to understand SQL, database schemas, joins, measures, or analytical techniques.
+Business users should be able to investigate their data without having to manually discover schemas, write SQL, combine query results, calculate analytical measures, and validate every number in a generated explanation.
 
-A business user should be able to ask:
+However, generating SQL is only one part of building a reliable AI Data Analyst.
 
-> Why did revenue decline compared with the previous period?
+A useful analytical system must also determine whether a query is safe, whether a calculation is valid, which evidence supports a finding, and whether the final explanation stays within the limits of that evidence.
 
-And receive more than a generated SQL query.
+**DataPilot is being engineered around that complete analytical lifecycle.**
 
-They should receive a structured analytical response supported by calculations, relevant comparisons, visualizations, and traceable evidence.
+A user asks a business question. The system discovers the available schema, generates and validates SQL, executes the query, performs deterministic analysis, selects a visualization, constructs structured evidence, and produces an answer that can be checked against the evidence.
 
-**DataPilot is an open-source, agentic AI Data Analyst designed to make that interaction possible.**
-
-It brings together:
-
-- Natural-language-to-SQL generation.
-- Database schema discovery.
-- SQL parsing and security validation.
-- Controlled SQL repair and execution.
-- Multi-step analytical planning.
-- Deterministic statistical and business analysis.
-- Structured evidence construction.
-- Automated visualization selection and rendering.
-- Evidence-grounded answer generation.
-- Deterministic answer validation.
-
-The central design principle is simple:
-
-**Let the LLM interpret and orchestrate. Let deterministic components calculate, validate, and establish what the evidence supports.**
-
----
-
-## 💡 Why DataPilot?
-
-Generating syntactically valid SQL does not automatically produce a correct business answer.
-
-An AI Data Analyst must deal with several independent problems:
-
-| Challenge | What DataPilot does |
-|---|---|
-| Schema ambiguity | Discovers available tables and columns |
-| SQL correctness | Parses and validates generated SQL |
-| Unsafe execution | Enforces read-only query policies |
-| Query failures | Supports controlled SQL repair and retry |
-| Analytical complexity | Plans multiple deterministic analyses |
-| Numerical reliability | Calculates results through deterministic components |
-| Metric interpretation | Preserves analytical mappings and fact provenance |
-| Visualization choice | Selects charts using result and analysis metadata |
-| Unsupported claims | Validates generated answers against structured evidence |
-
-DataPilot is not intended to be another thin wrapper around an LLM and a database.
-
-It is being developed as a modular analytical system with explicit contracts between its components.
-
----
-
-## 🚀 Core Capabilities
-
-### 1. Natural Language Analytics
-
-Users can express business questions in ordinary language.
-
-Examples:
+### Example questions
 
 ```text
-What is the total revenue by region?
+Show total sales by region.
 
-Which products have the highest sales?
+Compare revenue between two periods.
 
-Compare revenue between two quarters.
-
-Show the monthly revenue trend.
+Show the monthly trend in sales.
 
 Which categories contributed most to the change?
 
-How does actual performance compare with the reference?
+Break down performance by customer segment.
+
+Explain the difference between actual and reference values.
 ```
 
-The agent uses database schema context to translate the question into SQL.
+The objective is not to make a language model responsible for every part of the analysis.
 
-### 2. Agentic SQL Generation
+The objective is to use the language model where language understanding and interpretation are useful, while keeping execution, calculations, validation, and evidence construction under deterministic application control.
 
-DataPilot uses a language model to generate SQL using the available database schema.
+---
 
-The SQL pipeline includes:
+## Engineering Principles
 
-- Schema-aware prompt construction.
-- SQL generation.
-- SQL parsing and validation.
-- Table and column authorization.
-- Read-only query enforcement.
-- Bounded result sizes.
-- Controlled repair and retry.
+DataPilot follows a set of explicit engineering principles.
 
-### 3. Multi-Step Analytical Planning
-
-A complex business question may require multiple analytical operations.
-
-DataPilot supports structured analytical requests such as:
-
-| Analysis | Purpose |
+| Principle | Implementation approach |
 |---|---|
-| Trend | Examine movement across periods |
-| Period comparison | Compare two aggregated values |
-| Variance | Calculate actual versus reference differences |
-| Contribution | Decompose a change across categories |
-| Segmentation | Analyze measures across segments |
-| Root-cause decomposition | Reconcile overall variance with category contributions |
+| Local-first inference | Run the configured language model locally through MLX-LM |
+| Controlled execution | Validate generated SQL before it reaches DuckDB |
+| Deterministic analytics | Calculate analytical results using Python components |
+| Explicit contracts | Use typed models and structured request/response objects |
+| Evidence provenance | Preserve analytical request identifiers and fact-level context |
+| Claim-level validation | Associate answer claims with relevant evidence facts |
+| Bounded failure handling | Use controlled SQL repair and explicit analytical failure outcomes |
+| Modular architecture | Keep orchestration, SQL, analytics, data, LLM, and visualization responsibilities separate |
+| Testable behavior | Maintain automated tests around individual components and integration boundaries |
 
-The LLM can propose an analytical plan. A deterministic validator checks the plan before execution.
+The core design principle is:
 
-Root-cause decomposition represents contribution reconciliation; it is not proof of causation.
+> The language model may propose and explain. Deterministic components decide what can execute, calculate what happened, and establish what the evidence supports.
 
-### 4. Deterministic Analytics
+---
 
-Numerical calculations are performed by Python-based analytical components rather than delegated to free-form LLM arithmetic.
+## Capabilities
 
-This separates analytical computation from natural-language explanation.
+### 1. Schema-aware natural-language SQL
 
-### 5. Evidence Construction
+DataPilot inspects the available DuckDB schema and supplies table and column context to the SQL generation layer.
 
-DataPilot builds structured evidence from analytical results.
+The SQL workflow includes:
 
-Evidence can include:
+- Schema discovery.
+- Context construction.
+- Natural-language-to-SQL generation.
+- SQL parsing.
+- Statement validation.
+- Table and column authorization.
+- Result-size enforcement.
+- Controlled SQL repair.
+- Query execution.
 
-- Numeric summaries.
-- Category summaries.
+Generated SQL is treated as untrusted until it passes validation.
+
+### 2. LangGraph agent orchestration
+
+The agent workflow is implemented using LangGraph.
+
+The graph coordinates the execution stages and routes invalid SQL through a bounded repair path rather than allowing it to proceed directly to execution.
+
+The orchestration layer also coordinates analytics planning, analytics execution, visualization, evidence construction, and answer composition.
+
+### 3. Deterministic analytical operations
+
+DataPilot supports structured analytical operations:
+
+| Operation | Purpose |
+|---|---|
+| Trend | Analyze movement across ordered periods |
+| Period comparison | Compare reference and current period values |
+| Variance | Calculate actual-versus-reference differences |
+| Contribution | Analyze category-level contributions to a change |
+| Segmentation | Break down a measure by a categorical dimension |
+| Root-cause decomposition | Reconcile an overall variance with contribution results |
+
+The analytics planner may propose a plan, but a deterministic validator checks the proposal before execution.
+
+Root-cause decomposition is a reconciliation of observed contributions. It does not establish causality.
+
+### 4. Structured evidence construction
+
+Analytical outputs are converted into structured evidence.
+
+Evidence can preserve:
+
+- Query-result summaries.
+- Numeric and categorical summaries.
 - Analytical execution results.
 - Request identifiers.
-- Skipped analyses and fatal errors.
-- Visualization metadata.
-- Provenance information.
+- Input mappings.
+- Period context.
+- Visualization provenance.
+- Skipped analyses.
+- Fatal validation errors.
+- Evidence fact identifiers.
 
-### 6. Answer Validation
+This gives answer composition a defined factual boundary instead of relying on unstructured model context alone.
 
-Generated answers are checked against structured evidence.
+### 5. Metric-level and claim-level grounding
 
-Current validation includes:
+DataPilot includes a structured evidence fact registry and a claim-grounding layer.
+
+The grounding workflow extracts candidate claims from a generated answer and evaluates them against the canonical evidence facts.
+
+Claim context can include:
+
+- Metric.
+- Dimension.
+- Category.
+- Period.
+- Comparison role.
+- Analysis type.
+- Request identifier.
+- Evidence fact references.
+- Dependency context.
+
+The grounding validator classifies claims using explicit outcomes:
+
+| Status | Meaning |
+|---|---|
+| `GROUNDED` | The claim is supported by matching evidence |
+| `UNSUPPORTED` | The available evidence does not support the claim |
+| `AMBIGUOUS` | The claim cannot be associated with one sufficiently clear evidence context |
+
+The goal is to avoid treating a matching number as sufficient proof when the metric, period, category, or analytical request may be different.
+
+### 6. Deterministic answer validation
+
+The answer-validation layer checks generated claims against the available evidence.
+
+Validation covers areas including:
 
 - Numeric evidence matching.
-- Percentage versus absolute-value distinction.
-- Currency notation consistency.
+- Metric-aware context.
+- Absolute versus percentage values.
+- Currency notation.
 - Directional consistency.
-- Causal-language checks when root-cause decomposition is present.
+- Period and comparison context.
+- Unsupported claims.
+- Potentially unsupported causal language.
 
-Metric-level fact grounding is being expanded as part of the current development roadmap.
+Claim grounding is exposed separately from the existing answer-validation result so consumers can inspect both validation layers.
 
-### 7. Automated Visualization
+### 7. Analytics-aware visualization
 
-DataPilot selects and renders visualizations using structured specifications.
+DataPilot selects visualizations from structured analytical results when a supported result is available.
 
-Supported chart types include:
+The visualization layer supports:
 
 - Bar charts.
 - Line charts.
@@ -207,13 +229,15 @@ Supported chart types include:
 - Histograms.
 - Tables.
 
-Plotly is used for rendering.
+The visualization specification is separate from the rendering implementation.
+
+Plotly is used by the renderer.
 
 ---
 
-## 🏗 Architecture
+## Architecture
 
-DataPilot uses a modular architecture with LangGraph coordinating the execution workflow.
+DataPilot uses a layered architecture with LangGraph coordinating the main execution workflow.
 
 ```mermaid
 flowchart TD
@@ -224,133 +248,230 @@ flowchart TD
     D -->|Invalid| E["SQL Repair"]
     E --> D
 
-    D -->|Valid| F["SQL Execution"]
-    F --> G["Deterministic Result Analysis"]
+    D -->|Valid| F["DuckDB Execution"]
+    F --> G["Result Analysis"]
 
     G --> H["Analytics Planning"]
     H --> I["Plan Validation"]
-    I --> J["Analytics Execution"]
+    I --> J["Deterministic Analytics Execution"]
 
-    J --> K["Visualization Selection"]
+    J --> K["Analytics-aware Visualization Selection"]
     K --> L["Visualization Rendering"]
 
     L --> M["Evidence Construction"]
     M --> N["Answer Composition"]
+
     N --> O["Answer Validation"]
-    O --> P["Business Insight"]
+    N --> P["Claim Context Extraction"]
+
+    P --> Q["Evidence Fact Matching"]
+    Q --> R["Claim Grounding Result"]
+
+    O --> S["Public Agent Response"]
+    R --> S
 ```
 
-### Architectural Layers
+### Architectural responsibilities
 
-| Layer | Responsibility |
-|---|---|
-| Agent Orchestration | Coordinates the end-to-end workflow |
-| Data | Database access and schema discovery |
-| LLM | Local language-model inference and prompts |
-| SQL | Generation, validation, repair, and execution |
-| Analytics | Planning, deterministic calculations, and evidence |
-| Visualization | Chart selection, specifications, and rendering |
-| Evaluation | Dedicated space for quality and benchmark capabilities |
+| Layer | Package | Responsibility |
+|---|---|---|
+| Agent orchestration | `agents` | Workflow graph, nodes, state, runtime |
+| Data access | `data` | DuckDB connectivity, loading, schema inspection |
+| Language model | `llm` | Local inference and prompt construction |
+| SQL | `sql` | SQL generation, validation, repair, execution |
+| Analytics | `analytics` | Planning, calculations, evidence, answer validation and grounding |
+| Visualization | `visualization` | Chart selection, specifications, adaptation and rendering |
+| Evaluation | `evaluation` | Reserved package for evaluation-related capabilities |
 
-### Design Philosophy
-
-DataPilot separates responsibilities to avoid making the LLM the source of truth for every operation.
+### Important separation of responsibilities
 
 ```text
-       LANGUAGE MODEL
-              |
-       Interpretation
-       Planning proposals
-       SQL generation
-       Answer composition
-              |
-              v
-    DETERMINISTIC COMPONENTS
-              |
-       SQL validation
-       Plan validation
-       Analytical calculations
-       Evidence construction
-       Answer validation
-              |
-              v
-       TRACEABLE OUTPUT
+              LANGUAGE MODEL
+                    |
+       +------------+-------------+
+       |            |             |
+   SQL proposal  Plan proposal  Answer text
+       |            |             |
+       v            v             v
+  SQL Validator  Plan Validator  Answer Validators
+       |            |             |
+       v            v             v
+  SQL Executor  Analytics       Evidence Fact
+                Executor        Grounding
+       |            |             |
+       +------------+-------------+
+                    |
+                    v
+          STRUCTURED EVIDENCE
+                    |
+                    v
+          PUBLIC AGENT RESPONSE
 ```
 
----
-
-## ⚙ How It Works
-
-Consider the question:
-
-> Why did revenue decline in the latest period compared with the reference period?
-
-### Step 1 — Understand the data
-
-The schema inspector discovers the available database tables, columns, and data types.
-
-### Step 2 — Generate SQL
-
-The local language model receives the business question and schema context and proposes SQL.
-
-### Step 3 — Validate the query
-
-SQLGlot parses the generated query. DataPilot checks the statement type, allowed tables and columns, and result limits.
-
-### Step 4 — Repair when necessary
-
-Invalid SQL can be sent through a controlled repair loop. The repaired query must pass validation before execution.
-
-### Step 5 — Execute and analyze
-
-The validated query runs against DuckDB.
-
-The result analyzer calculates numeric and categorical summaries.
-
-### Step 6 — Plan additional analyses
-
-The analytics planner proposes structured operations. The plan validator checks column mappings, data types, periods, dependencies, and operation compatibility.
-
-### Step 7 — Execute analytical operations
-
-Validated operations calculate trends, comparisons, variances, contributions, and segment-level results.
-
-### Step 8 — Visualize
-
-The visualization selector chooses an appropriate chart specification and the renderer produces a Plotly figure.
-
-### Step 9 — Build evidence
-
-DataPilot combines the analytical outputs, summaries, and provenance into structured evidence.
-
-### Step 10 — Compose and validate the answer
-
-The LLM produces a business-friendly explanation using the supplied evidence. Deterministic validation checks supported numerical and analytical claims.
+The language model is not the authority for SQL safety, analytical arithmetic, or evidence support.
 
 ---
 
-## 🧰 Technology Stack
+## Execution Lifecycle
+
+A typical DataPilot request follows this sequence.
+
+### 1. Schema discovery
+
+`SchemaInspector` reads the available DuckDB tables and columns.
+
+`SchemaContextBuilder` prepares schema context for downstream SQL generation.
+
+### 2. SQL generation
+
+`SQLGenerator` uses the question, schema context, and configured language model to propose SQL.
+
+### 3. SQL validation
+
+`SQLValidator` parses the query using SQLGlot and checks the statement against the execution policy.
+
+The validator enforces a single read-only query, rejects write or schema-modifying statements, checks authorized tables and columns, and applies a bounded result limit.
+
+### 4. SQL repair
+
+When validation fails, the graph can route the query through `SQLRepairer`.
+
+The repaired query must pass validation before it can execute.
+
+The maximum number of repair attempts is configurable. The default is two.
+
+### 5. SQL execution
+
+`SQLExecutor` executes the validated query through the configured DuckDB data source.
+
+### 6. Result analysis
+
+`ResultAnalyzer` produces deterministic summaries of the query result.
+
+### 7. Analytics planning
+
+`AnalyticsPlanner` generates a structured analytical plan.
+
+`AnalyticsPlanValidator` checks the request definitions, mappings, aggregation requirements, dependencies, and compatibility with the query result and trusted application metadata.
+
+### 8. Analytics execution
+
+`AnalyticsExecutor` executes accepted requests using deterministic analyzers.
+
+Individual execution failures and skipped requests are represented explicitly. Fatal plan errors prevent the plan from being executed.
+
+### 9. Visualization
+
+The analytics-aware selector prefers a supported non-empty analytical result. If none is available, it falls back to the query-result visualization selector.
+
+### 10. Evidence construction
+
+`EvidenceBuilder` assembles the available analytical outputs, summaries, visualization metadata, and execution outcomes.
+
+The evidence fact registry provides structured fact-level provenance.
+
+### 11. Answer composition and validation
+
+`AnswerComposer` generates a business-facing explanation using the supplied evidence.
+
+The answer-validation and claim-grounding layers evaluate the generated response.
+
+### 12. Runtime response
+
+`DataPilotAgent` returns an `AgentResponse` containing the answer, SQL, result, analytics outputs, visualization, evidence, validation result, and claim-grounding result where available.
+
+---
+
+## Evidence and Claim Grounding
+
+Evidence is a first-class part of the DataPilot design.
+
+A number alone is not enough to establish that a claim is correct.
+
+For example, two analyses may both contain a value of `125,000`, while referring to different metrics, categories, or periods.
+
+A reliable validation layer must preserve those distinctions.
+
+### Evidence fact context
+
+A fact can carry contextual information such as:
+
+```text
+Fact identifier
+Source
+Fact type
+Value
+Metric
+Dimension
+Category
+Period
+Comparison role
+Analysis type
+Request identifier
+Dependencies
+```
+
+The available fields depend on the evidence fact being represented.
+
+### Claim context
+
+The claim-context extractor identifies candidate analytical claims in the generated answer.
+
+It attempts to associate each claim with the relevant analytical context rather than validating only the numeric token.
+
+### Grounding result
+
+The grounding validator compares candidate claims with the canonical evidence fact registry and reports the outcome.
+
+```text
+Generated Answer
+       |
+       v
+Claim Context Extraction
+       |
+       v
+Metric / Dimension / Period / Category Context
+       |
+       v
+Canonical Evidence Fact Registry
+       |
+       v
+Claim Grounding Validation
+       |
+       +---- GROUNDED
+       |
+       +---- UNSUPPORTED
+       |
+       +---- AMBIGUOUS
+```
+
+The result is intended to make unsupported or contextually ambiguous claims visible to downstream consumers.
+
+A grounding result is a validation signal. It does not rewrite the generated answer or guarantee that every possible semantic error has been detected.
+
+---
+
+## Technology Stack
 
 | Area | Technology |
 |---|---|
-| Programming language | Python 3.12 |
+| Language | Python 3.12 |
 | Agent orchestration | LangGraph |
-| Local LLM inference | MLX / MLX-LM |
-| Default model | Qwen3-8B-MLX-8bit |
+| Local model runtime | MLX / MLX-LM |
+| Default model | `Qwen/Qwen3-8B-MLX-8bit` |
 | Analytical database | DuckDB |
 | Data processing | Pandas, Polars |
+| Columnar data | PyArrow |
 | SQL parsing | SQLGlot |
-| Data interchange | PyArrow |
+| Data validation | Pydantic and typed Python contracts |
 | Visualization | Plotly |
-| Data models and validation | Pydantic |
 | Testing | Pytest |
-| Version control | Git and GitHub |
 
-### Local-first inference
+### Local inference
 
-The current local inference implementation uses Apple's MLX ecosystem.
+The current inference implementation is based on Apple's MLX ecosystem.
 
-The default configuration is:
+The default model configuration is:
 
 ```python
 LocalLLMConfig(
@@ -360,18 +481,22 @@ LocalLLMConfig(
 )
 ```
 
-The model is loaded locally through MLX-LM. The current implementation is designed for Apple Silicon; alternative inference backends are not yet part of the implemented runtime.
+The current runtime uses MLX-LM directly and is designed for Apple Silicon.
+
+Alternative inference backends are not currently part of the implemented runtime.
 
 ---
 
-## 🖥 Quick Start
+## Quick Start
 
 ### Prerequisites
 
-- macOS on Apple Silicon.
+- macOS running on Apple Silicon.
 - Python 3.12.
 - Git.
-- Sufficient memory and storage for the selected local model.
+- Sufficient memory and disk space for the configured model.
+
+The dependency set includes MLX and MLX-LM. A different operating system or processor architecture is not currently a supported inference target.
 
 ### 1. Clone the repository
 
@@ -381,7 +506,7 @@ git clone https://github.com/Er-Devanshu/datapilot-ai-analyst.git
 cd datapilot-ai-analyst
 ```
 
-### 2. Create a virtual environment
+### 2. Create and activate a virtual environment
 
 ```bash
 python3.12 -m venv .venv
@@ -389,7 +514,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+### 3. Upgrade pip and install dependencies
 
 ```bash
 python -m pip install --upgrade pip
@@ -399,19 +524,21 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-### 4. Generate the sample dataset
+### 4. Generate the synthetic dataset
 
 ```bash
 python -m datapilot.data.build
 ```
 
-The generator creates a reproducible synthetic enterprise dataset and validates it before saving the CSV files under:
+The generator creates the sample CSV files under:
 
 ```text
 data/sample/
 ```
 
-### 5. Run the automated tests
+The build process runs dataset-quality validation before saving the generated files.
+
+### 5. Run the test suite
 
 ```bash
 pytest -q
@@ -419,9 +546,9 @@ pytest -q
 
 ---
 
-## 💻 Example Usage
+## Example Usage
 
-The following example demonstrates how to initialize the current runtime using the generated dataset.
+The following example demonstrates the current runtime interface.
 
 ```python
 from datapilot.agents.runtime import DataPilotAgent
@@ -432,186 +559,174 @@ from datapilot.llm.local import LocalLLM, LocalLLMConfig
 from datapilot.sql.executor import SQLExecutor
 
 
-# 1. Initialize DuckDB.
 data_source = DuckDBDataSource(
     database_path="data/datapilot.duckdb"
 )
 
 data_source.connect()
 
-
-# 2. Load the generated dataset.
-loader = DuckDBDatasetLoader(
-    data_source=data_source,
-    csv_directory="data/sample",
-)
-
-loader.load()
-
-
-# 3. Discover the database schema.
-inspector = SchemaInspector(data_source)
-
-
-# 4. Configure the local language model.
-llm = LocalLLM(
-    LocalLLMConfig(
-        model_name="Qwen/Qwen3-8B-MLX-8bit",
-        max_tokens=512,
-        temperature=0.0,
+try:
+    loader = DuckDBDatasetLoader(
+        data_source=data_source,
+        csv_directory="data/sample",
     )
-)
+    loader.load()
 
+    inspector = SchemaInspector(data_source)
 
-# 5. Initialize the SQL execution boundary.
-sql_executor = SQLExecutor(
-    data_source=data_source
-)
-
-
-# 6. Initialize DataPilot.
-agent = DataPilotAgent(
-    llm=llm,
-    inspector=inspector,
-    executor=sql_executor,
-)
-
-
-# 7. Ask a business question.
-response = agent.ask(
-    "Show total sales by region."
-)
-
-
-# 8. Inspect the response.
-print("Status:", response.status)
-print("Answer:", response.answer)
-print("SQL:", response.sql)
-print("Rows:", response.row_count)
-
-if response.answer_validation:
-    print(
-        "Answer validation:",
-        response.answer_validation.valid,
+    llm = LocalLLM(
+        LocalLLMConfig(
+            model_name="Qwen/Qwen3-8B-MLX-8bit",
+            max_tokens=512,
+            temperature=0.0,
+        )
     )
 
-data_source.close()
+    sql_executor = SQLExecutor(
+        data_source=data_source
+    )
+
+    agent = DataPilotAgent(
+        llm=llm,
+        inspector=inspector,
+        executor=sql_executor,
+    )
+
+    response = agent.ask(
+        "Show total sales by region."
+    )
+
+    print("Status:", response.status)
+    print("Answer:", response.answer)
+    print("SQL:", response.sql)
+    print("Rows:", response.row_count)
+
+    if response.answer_validation is not None:
+        print(
+            "Answer validation:",
+            response.answer_validation,
+        )
+
+    if response.claim_grounding is not None:
+        print(
+            "Claim grounding:",
+            response.claim_grounding,
+        )
+
+finally:
+    data_source.close()
 ```
 
-**Note:** The first inference call loads the configured model into memory. Model download and inference requirements depend on the selected model and available hardware.
+The first inference call loads the configured model into memory. Model download, memory use, and inference latency depend on the model and the available hardware.
 
 ---
 
-## 📊 Sample Dataset
+## Synthetic Dataset
 
-DataPilot includes a synthetic enterprise sales dataset for development and testing.
+DataPilot includes a reproducible synthetic enterprise sales dataset for development and testing.
 
-The dataset generator creates ten related analytical tables.
+The default generator configuration uses:
 
-### Dimension Tables
+| Entity | Default size |
+|---|---:|
+| Customers | 1,000 |
+| Products | 200 |
+| Employees | 100 |
+| Locations | 12 |
+| Orders | 25,000 |
+| Date range | 2024-01-01 to 2025-12-31 |
+| Random seed | 42 |
 
-| Table | Description |
+The generated dataset contains dimension and fact tables.
+
+### Dimension tables
+
+| Table | Purpose |
 |---|---|
-| `dim_date` | Calendar and time attributes |
-| `dim_customer` | Customer attributes and segments |
-| `dim_product` | Product information |
-| `dim_employee` | Employee information |
-| `dim_department` | Department hierarchy |
+| `dim_date` | Calendar attributes |
+| `dim_customer` | Customer attributes |
+| `dim_product` | Product attributes |
+| `dim_employee` | Employee attributes |
+| `dim_department` | Department attributes |
 | `dim_location` | Geographic attributes |
 
-### Fact Tables
+### Fact tables
 
-| Table | Description |
+| Table | Purpose |
 |---|---|
-| `fact_orders` | Order-level information |
+| `fact_orders` | Order-level records |
 | `fact_sales` | Sales transactions |
 | `fact_returns` | Return transactions |
-| `fact_targets` | Business targets |
+| `fact_targets` | Business target records |
 
-The default generator configuration includes:
+The generated data is synthetic. It is intended for local development and repeatable testing, not as a representation of actual business performance.
 
-- 1,000 customers.
-- 200 products.
-- 100 employees.
-- 12 locations.
-- 25,000 orders.
-- A date range from January 2024 through December 2025.
-
-The generator uses a reproducible random seed and runs data-quality checks before saving the dataset.
-
-The dataset is synthetic and does not require proprietary business information.
+For additional model details, see [`docs/data-model.md`](docs/data-model.md).
 
 ---
 
-## 🔐 Trust, Validation and Security
+## Security and Validation
 
-AI-generated SQL and natural-language answers must be treated as untrusted until validated.
+DataPilot applies validation boundaries at multiple stages.
 
-DataPilot applies multiple validation boundaries.
+### SQL validation
 
-### SQL Security
+The SQL validation layer uses SQLGlot to parse generated SQL and enforce application-level execution rules.
 
-The SQL execution pipeline enforces:
+The current policy includes:
 
-- Single-statement queries.
-- Read-only query operations.
+- One SQL statement per execution.
+- Read-only query statements.
+- Rejection of write and schema-modifying statements.
 - Table authorization.
 - Column authorization.
-- SQL length constraints.
-- Bounded result sizes.
+- SQL length limits.
+- Bounded query results.
 
-The default maximum SQL result size is 10,000 rows.
+The default maximum result size is 10,000 rows.
 
-SQL is validated before execution, and the executor performs its own validation at the execution boundary.
+### Analytics plan validation
 
-### Analytical Plan Validation
-
-LLM-generated analytical plans are proposals, not trusted instructions.
-
-The deterministic plan validator checks:
+The analytics plan validator checks:
 
 - Request identifiers.
-- Required input mappings.
+- Input mappings.
 - Column availability.
 - Data-type compatibility.
 - Period availability.
 - Aggregation requirements.
-- Dependency ordering.
+- Dependency references.
+- Dependency cycles.
 - Operation compatibility.
+- Trusted metadata requirements for contribution analysis.
 
-Invalid individual analyses can be skipped while independent valid analyses are retained. Fatal plan-level errors are reported explicitly.
+Invalid individual requests can be skipped while independent valid requests are preserved. Fatal plan-level errors prevent execution.
 
-### Evidence-grounded Answers
+### Answer validation
 
-The answer composer is instructed to use structured evidence as its source of factual claims.
+The answer validator checks whether generated numerical and analytical statements are supported by the supplied evidence.
 
-The answer validator checks supported numerical and directional claims and flags potential unsupported causal statements.
+### Claim-level grounding
 
-Validation findings are non-blocking: they do not silently rewrite the generated answer.
+Claim grounding evaluates the metric and analytical context of candidate claims against structured evidence facts.
 
-### Important Limitation
+It distinguishes grounded, unsupported, and ambiguous claims.
 
-These controls are application-level safeguards, not a claim of complete protection against every database attack, prompt injection, or model failure. Production deployment requires additional security review and operational controls.
+### Security boundary
+
+These controls are application-level safeguards. They should not be interpreted as a complete security certification or a guarantee against every SQL attack, prompt injection, model failure, or operational risk.
+
+A production deployment would require additional security review, access controls, resource limits, monitoring, and operational hardening.
 
 ---
 
-## 📁 Project Structure
+## Repository Structure
 
 ```text
 datapilot-ai-analyst/
 │
 ├── data/
 │   └── sample/
-│       ├── dim_customer.csv
-│       ├── dim_date.csv
-│       ├── dim_department.csv
-│       ├── dim_employee.csv
-│       ├── dim_location.csv
-│       ├── dim_product.csv
-│       ├── fact_orders.csv
-│       ├── fact_returns.csv
-│       ├── fact_sales.csv
-│       └── fact_targets.csv
 │
 ├── docs/
 │   └── data-model.md
@@ -622,23 +737,28 @@ datapilot-ai-analyst/
 │       │   ├── graph.py
 │       │   ├── nodes.py
 │       │   ├── runtime.py
-│       │   └── state.py
+│       │   ├── state.py
+│       │   └── README.md
 │       │
 │       ├── analytics/
 │       │   ├── analyzer.py
 │       │   ├── answer.py
 │       │   ├── answer_validation.py
+│       │   ├── claim_context.py
+│       │   ├── claim_grounding.py
 │       │   ├── contribution.py
 │       │   ├── evidence.py
 │       │   ├── executor.py
 │       │   ├── facts.py
 │       │   ├── period.py
-│       │   ├── planning.py
+│       │   ├── plan_validator.py
 │       │   ├── planner.py
+│       │   ├── planning.py
 │       │   ├── root_cause.py
 │       │   ├── segmentation.py
 │       │   ├── trend.py
-│       │   └── variance.py
+│       │   ├── variance.py
+│       │   └── README.md
 │       │
 │       ├── data/
 │       │   ├── build.py
@@ -647,13 +767,16 @@ datapilot-ai-analyst/
 │       │   ├── generator.py
 │       │   ├── loader.py
 │       │   ├── quality.py
-│       │   └── schema.py
+│       │   ├── schema.py
+│       │   └── README.md
 │       │
 │       ├── evaluation/
+│       │   └── README.md
 │       │
 │       ├── llm/
 │       │   ├── local.py
-│       │   └── prompts.py
+│       │   ├── prompts.py
+│       │   └── README.md
 │       │
 │       ├── sql/
 │       │   ├── executor.py
@@ -661,16 +784,21 @@ datapilot-ai-analyst/
 │       │   ├── pipeline.py
 │       │   ├── policy.py
 │       │   ├── repair.py
-│       │   └── validator.py
+│       │   ├── validator.py
+│       │   └── README.md
 │       │
 │       ├── utils/
+│       │   └── README.md
 │       │
-│       └── visualization/
-│           ├── analytics_adapter.py
-│           ├── analytics_selection.py
-│           ├── models.py
-│           ├── renderer.py
-│           └── selector.py
+│       ├── visualization/
+│       │   ├── analytics_adapter.py
+│       │   ├── analytics_selection.py
+│       │   ├── models.py
+│       │   ├── renderer.py
+│       │   ├── selector.py
+│       │   └── README.md
+│       │
+│       └── README.md
 │
 ├── tests/
 ├── pyproject.toml
@@ -678,24 +806,28 @@ datapilot-ai-analyst/
 └── README.md
 ```
 
+Each package README documents its own responsibilities and module boundaries.
+
 ---
 
-## 🧪 Testing
+## Testing
 
-DataPilot uses Pytest for automated testing.
+DataPilot uses Pytest for unit and integration testing.
 
-The test suite covers:
+The test suite covers the major application boundaries.
 
-| Area | Testing focus |
+| Area | Coverage focus |
 |---|---|
-| SQL | Parsing, validation, execution and repair |
-| Data | Schema inspection and DuckDB access |
-| Analytics | Trends, comparisons, variance and contributions |
-| Planning | Request validation and dependency handling |
-| Evidence | Structured serialization and provenance |
-| Answers | Numerical, currency, directional and causal validation |
-| Visualization | Selection, specifications and rendering |
-| Agent | Graph execution and runtime integration |
+| Data | DuckDB access, schema inspection, dataset loading |
+| SQL | Generation, validation, repair, execution |
+| Analytics | Trends, comparisons, variance, contributions, segmentation |
+| Planning | Plan contracts, validation, dependencies |
+| Execution | Deterministic analytics execution and failure handling |
+| Evidence | Evidence construction, serialization, fact registry |
+| Answer validation | Numeric, contextual, and metric-aware validation |
+| Claim grounding | Claim extraction, context matching, grounding outcomes |
+| Visualization | Selection, adapters, specifications, rendering |
+| Agent | Graph workflow and runtime response |
 
 Run the complete suite:
 
@@ -706,111 +838,112 @@ pytest -q
 Run a focused test module:
 
 ```bash
-pytest tests/test_analytics_facts.py -q
+pytest tests/test_claim_context.py -q
 ```
 
-Run whitespace and patch validation:
+Run Python compilation checks:
+
+```bash
+python -m compileall -q src/datapilot
+```
+
+Check whitespace and patch formatting:
 
 ```bash
 git diff --check
 ```
 
+**Latest verified result:** 540 tests passed on the `main` branch on November 28, 2026.
+
+Test results are environment-dependent. Re-run the suite after changing code or dependencies.
+
 ---
 
-## 🚧 Development Status
+## Implementation Status
 
-DataPilot is under active development.
-
-The following reflects the current implementation rather than a promise of completed product features.
+The following table describes the current repository implementation.
 
 | Capability | Status |
 |---|---|
-| Local MLX model integration | Implemented |
+| Local MLX-LM inference | Implemented |
 | DuckDB data access | Implemented |
-| Schema discovery | Implemented |
+| Schema discovery and context construction | Implemented |
 | Natural-language SQL generation | Implemented |
 | SQL parsing and validation | Implemented |
-| Controlled SQL repair | Implemented |
+| SQL repair workflow | Implemented |
+| LangGraph orchestration | Implemented |
 | Deterministic result analysis | Implemented |
 | Structured analytics planning | Implemented |
-| Analytics execution | Implemented |
-| Evidence construction | Implemented |
-| Structured evidence fact registry | Implemented |
+| Analytics plan validation | Implemented |
+| Deterministic analytics execution | Implemented |
+| Trend, comparison, variance and contribution analysis | Implemented |
+| Segmentation and root-cause reconciliation | Implemented |
+| Structured evidence construction | Implemented |
+| Evidence fact registry | Implemented |
 | Visualization selection and rendering | Implemented |
-| Numeric and directional answer validation | Implemented |
-| Metric-level answer validation | In progress |
-| Dedicated evaluation benchmarks | Planned |
-| User-facing application interface | Planned |
+| Numeric and metric-aware answer validation | Implemented |
+| Claim-context extraction | Implemented |
+| Claim-level evidence grounding | Implemented |
+| Dedicated evaluation framework and benchmark suite | Not yet implemented |
+| Alternative inference backends | Not yet implemented |
+| User-facing application interface | Not yet implemented |
 
 ---
 
-## 🗺 Roadmap
+## Development Direction
 
-The project is being developed incrementally, with an emphasis on correctness, modularity, and measurable quality.
+The next development work should build on the existing reliability foundation.
 
-### Foundation
+Areas for continued engineering include:
 
-- [x] Local LLM integration.
-- [x] DuckDB data platform.
-- [x] Schema discovery.
-- [x] SQL generation and validation.
-- [x] SQL repair workflow.
-- [x] LangGraph agent orchestration.
+- Dedicated analytical evaluation datasets.
+- Repeatable SQL and analytical accuracy benchmarks.
+- Claim-grounding precision and recall evaluation.
+- Regression suites for ambiguous and unsupported claims.
+- Runtime performance and latency measurement.
+- Expanded inference backend support.
+- Additional data-source integrations.
+- A user-facing application layer.
+- Production deployment and operational hardening.
 
-### Analytical Intelligence
-
-- [x] Deterministic result analysis.
-- [x] Structured analytics planning.
-- [x] Analytics plan validation.
-- [x] Multi-operation analytics execution.
-- [x] Visualization selection and rendering.
-- [x] Structured evidence serialization.
-- [x] Deterministic answer validation.
-- [x] Structured evidence fact registry.
-- [ ] Metric-level answer grounding.
-- [ ] Context-aware analytical validation.
-
-### Evaluation and Productization
-
-- [ ] Analytical benchmark datasets.
-- [ ] SQL and analytical accuracy evaluation.
-- [ ] Answer-groundedness evaluation.
-- [ ] Performance and latency measurement.
-- [ ] Expanded inference backend support.
-- [ ] User-facing application interface.
-- [ ] Deployment and operational documentation.
+These are development directions, not claims of existing functionality.
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
-Contributions, technical discussions, bug reports, and suggestions are welcome.
+Contributions, bug reports, technical discussions, and improvement proposals are welcome.
 
-If you would like to contribute:
+Before submitting a change:
 
-1. Fork the repository.
-2. Create a focused feature branch.
-3. Add or update tests for your changes.
-4. Run the full test suite.
-5. Ensure `git diff --check` passes.
-6. Submit a pull request with a clear description of the change.
+1. Create a focused feature branch.
+2. Keep changes within the relevant architectural layer.
+3. Add or update tests for changed behavior.
+4. Run the complete test suite.
+5. Run `python -m compileall -q src/datapilot`.
+6. Run `git diff --check`.
+7. Document any public interface or architectural changes.
 
-For larger architectural changes, open an issue or discussion before implementation.
+For changes affecting evidence contracts, analytics planning, or claim grounding, include tests that cover both supported and unsupported cases.
+
+For larger architectural changes, discuss the design before implementation.
 
 ---
 
-## 📄 License
+## License
 
-The repository's license declaration will be added here once the project license is established.
+The repository does not currently include a `LICENSE` file.
+
+Public repository visibility does not by itself establish an open-source license or grant permission to reuse, redistribute, or modify the project. A license should be selected and added before the project is presented as formally open source.
 
 ---
 
 <div align="center">
 
-### Built to make data analytics more accessible, reliable, and transparent.
+**DataPilot**
 
-**DataPilot — Ask better questions. Get evidence-backed answers.**
+*Engineering a more reliable path from business questions to analytical evidence.*
 
-[GitHub Repository](https://github.com/Er-Devanshu/datapilot-ai-analyst)
+[Repository](https://github.com/Er-Devanshu/datapilot-ai-analyst)
 
 </div>

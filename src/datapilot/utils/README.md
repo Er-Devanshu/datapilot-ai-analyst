@@ -1,58 +1,75 @@
-# Utilities
+# Shared Utilities
 
-The `utils` package contains shared utility functionality used across DataPilot.
+The `utils` package is reserved for small, reusable functionality shared across DataPilot.
 
-Utilities should contain small, reusable helpers that support the application without owning domain-specific business logic or agent orchestration.
+Its purpose is to provide common supporting functionality without taking ownership of domain-specific behavior.
 
-## Responsibilities
+## Current Status
 
-The utilities layer is intended for:
+The package currently contains its package initializer and this README.
 
-- Common helper functionality.
-- Shared transformations and convenience functions.
-- Reusable functionality needed by multiple DataPilot components.
-- Keeping generic helper logic out of domain-specific packages.
+No dedicated utility modules are currently implemented.
+
+New functionality should be added only when it represents a genuinely shared concern.
+
+## Intended Responsibilities
+
+The package may contain reusable helpers for:
+
+- Common formatting.
+- Small data-independent transformations.
+- Shared validation helpers that are not domain-specific.
+- Reusable low-level functionality.
+- Common constants or lightweight supporting abstractions.
+
+These are potential responsibilities, not claims of current implementation.
+
+## Architectural Boundaries
+
+Domain-specific logic must remain in the package that owns it.
+
+| Responsibility | Correct package |
+|---|---|
+| Agent workflow and graph state | `agents` |
+| Analytical calculations | `analytics` |
+| Evidence and claim grounding | `analytics` |
+| Database and schema access | `data` |
+| Model inference and prompts | `llm` |
+| SQL generation and execution | `sql` |
+| Visualization selection and rendering | `visualization` |
+
+For example, evidence-fact construction should not be moved into `utils`, and SQL policy enforcement should remain in the SQL layer.
 
 ## Design Principles
 
 ### Reusability
 
-Utilities should solve common problems that are useful across multiple parts of the application.
+A utility should have more than one meaningful consumer or a clearly reusable low-level purpose.
 
-### Small and Focused
+### Small responsibilities
 
-Each utility should have a clear responsibility rather than becoming a collection of unrelated application logic.
+Each module should have a narrow, well-defined responsibility.
 
-### Minimal Coupling
+### Minimal coupling
 
-Utility functions should avoid unnecessary dependencies on higher-level components such as the agent graph or runtime.
+Utilities should avoid importing high-level application components such as the agent graph or runtime.
 
-### No Business Ownership
+### No domain ownership
 
-Business rules should remain in the appropriate domain layer.
+Business rules, analytical semantics, and security policies should remain in their respective domain packages.
 
-For example:
+### Avoid premature abstraction
 
-- SQL behavior belongs in `sql`.
-- Schema handling belongs in `data`.
-- Evidence generation belongs in `analytics`.
-- Agent orchestration belongs in `agents`.
-- Visualization behavior belongs in `visualization`.
+Do not create generic helper frameworks for one-off operations.
 
-The utilities layer should provide supporting functionality rather than taking ownership of these responsibilities.
+## Adding a Utility
 
-## Role in DataPilot
+Before introducing a new utility:
 
-The utilities package sits below the higher-level application components and provides reusable functionality where appropriate.
+1. Confirm that the behavior is shared or genuinely reusable.
+2. Check whether an existing domain package already owns the responsibility.
+3. Keep dependencies minimal.
+4. Add focused tests.
+5. Document the public interface.
 
-```text
-              DataPilot Components
-                       │
-        ┌──────────────┼──────────────┐
-        ▼              ▼              ▼
-      Agents        Analytics        SQL
-        │              │              │
-        └──────────────┼──────────────┘
-                       │
-                       ▼
-                    Utils
+For the overall architecture, see the [root README](../../../../README.md).

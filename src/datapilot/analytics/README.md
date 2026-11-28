@@ -1,69 +1,384 @@
-# DataPilot Analytics
+# Analytics and Evidence Engineering
 
-The `analytics` package provides deterministic analysis of executed query results, grounded evidence construction, visualization specifications, and business-facing answer composition. It separates analytical computation from language generation: deterministic components calculate and validate results; language-generation components explain supported findings.
+The `analytics` package contains the deterministic analytical components of DataPilot.
+
+It is responsible for transforming query results into structured analytical findings, validating analytical plans, executing accepted operations, constructing evidence, and evaluating generated answers against that evidence.
+
+The package separates numerical computation from language generation.
+
+**Analytical calculations and evidence validation are performed by deterministic application components. The language model is used to propose analytical work and compose a natural-language explanation.**
 
 ## Responsibilities
 
-1. Summarize query results and compute deterministic analytical outputs.
-2. Validate proposed analytical work against available columns, data types, dependencies, and trusted semantic metadata.
-3. Build evidence from computed results and visualization specifications.
-4. Compose a business-friendly answer from that evidence.
+The analytics layer owns:
 
-## Main components
+- Query-result summarization.
+- Structured analytics planning.
+- Analytical plan validation.
+- Deterministic analytical execution.
+- Trend and period comparison analysis.
+- Variance and contribution analysis.
+- Segmentation.
+- Root-cause contribution reconciliation.
+- Evidence construction and serialization.
+- Structured evidence fact registration.
+- Answer composition.
+- Numeric and metric-aware answer validation.
+- Claim-context extraction.
+- Claim-level evidence grounding.
+
+## Package Structure
+
+```text
+analytics/
+├── analyzer.py
+├── answer.py
+├── answer_validation.py
+├── claim_context.py
+├── claim_grounding.py
+├── contribution.py
+├── evidence.py
+├── executor.py
+├── facts.py
+├── period.py
+├── plan_validator.py
+├── planner.py
+├── planning.py
+├── root_cause.py
+├── segmentation.py
+├── trend.py
+├── variance.py
+└── README.md
+```
+
+## Component Responsibilities
 
 | Module | Responsibility |
 |---|---|
-| `analyzer.py` | General-purpose numeric and categorical summaries of query results. |
-| `planning.py` | Immutable contracts for analysis requests, input mappings, plans, validation issues, and validation outcomes. |
-| `plan_validator.py` | Deterministic validation, rejection/skipping, dependency propagation, and stable execution ordering. |
-| `trend.py` | Trend analysis over a period column and numeric measure. |
-| `period_comparison.py` | Scalar comparison of two already-derived period values. |
-| `variance.py` | Scalar actual-versus-reference variance calculation. |
-| `contribution.py` | Analysis of category-level changes, with trusted semantic meaning required by the planner. |
-| `segmentation.py` | Breakdown of a numeric measure by a categorical dimension. |
-| `root_cause.py` | Reconciliation of a variance result with a contribution result; this is arithmetic driver reconciliation, not proof of causality. |
-| `visualization.py` | Selection/specification of a visualization from available analytical results. |
-| `evidence.py` | Construction of grounded evidence from analytical results and visualization specifications. |
-| `answer.py` | Business-facing answer composition from evidence. |
+| `analyzer.py` | Produces numeric and categorical summaries of query results |
+| `planning.py` | Defines immutable analytics plan, request, mapping, aggregation, and validation contracts |
+| `planner.py` | Uses the language model to propose a structured analytical plan |
+| `plan_validator.py` | Validates plan structure, mappings, dependencies, and operation compatibility |
+| `executor.py` | Executes accepted analytical requests deterministically |
+| `trend.py` | Analyzes movement across ordered periods |
+| `period.py` | Compares values derived from reference and current periods |
+| `variance.py` | Calculates actual-versus-reference variance |
+| `contribution.py` | Analyzes category-level contributions to an observed change |
+| `segmentation.py` | Produces measure breakdowns by categorical dimensions |
+| `root_cause.py` | Reconciles overall variance with contribution results |
+| `evidence.py` | Constructs structured evidence from analytical outputs |
+| `facts.py` | Represents and registers evidence facts with provenance context |
+| `answer.py` | Composes and validates a business-facing answer |
+| `answer_validation.py` | Validates generated answer claims against evidence |
+| `claim_context.py` | Extracts candidate claims and their analytical context |
+| `claim_grounding.py` | Matches claim context against canonical evidence facts |
 
-## Analytics planning contract
+---
 
-The analytics planner is intended to operate after SQL execution, when a query-result DataFrame is available. The LLM may propose an `AnalyticsPlan`; the deterministic `AnalyticsPlanValidator` decides which requests are safe to accept. A proposal is not trusted merely because it is syntactically valid.
+## Analytics Planning
 
-The plan contract uses immutable dataclasses:
+The planner proposes an `AnalyticsPlan` based on the user's question and the query-result context.
 
-- `AnalysisType` identifies the requested deterministic operation.
-- `AnalysisInputMapping` maps source columns and period labels.
-- `AnalysisRequest` identifies one operation and its dependencies.
-- `AnalyticsPlan` groups requests for the user's analytical question.
-- `AnalyticsPlanValidation` reports accepted requests, skipped requests, and fatal plan-level errors.
+The plan is not trusted merely because it is valid JSON or can be represented by the expected data structures.
+
+The deterministic plan validator evaluates whether the proposed operations are compatible with the actual result and trusted application metadata.
+
+### Core contracts
+
+| Contract | Purpose |
+|---|---|
+| `AnalysisType` | Identifies the requested analytical operation |
+| `AggregationType` | Defines supported aggregation behavior |
+| `AnalysisInputMapping` | Maps source columns and period labels |
+| `AnalysisRequest` | Defines one analytical operation and its dependencies |
+| `AnalyticsPlan` | Groups analytical requests for a question |
+| `AnalyticsPlanValidation` | Reports accepted requests, skipped requests, and fatal errors |
+
+### Supported analytical operations
+
+| Operation | Description |
+|---|---|
+| `TREND` | Analyze a measure across periods |
+| `PERIOD_COMPARISON` | Compare reference and current period values |
+| `VARIANCE` | Calculate actual-versus-reference differences |
+| `CONTRIBUTION` | Analyze category-level changes |
+| `SEGMENTATION` | Break down a measure by a categorical dimension |
+| `ROOT_CAUSE` | Reconcile a variance with a contribution result |
 
 ### Aggregation semantics
 
-`AggregationType` supports `SUM`, `MEAN`, `MIN`, `MAX`, and `COUNT`. Period comparison and variance requests must explicitly select one of these aggregations. There is no implicit `SUM` fallback. `COUNT` means counting non-null values in the mapped measure column. The other four operations require a numeric measure.
+The supported aggregation types are:
 
-Aggregation metadata is only valid for period comparison and variance requests. Trend, contribution, segmentation, and root-cause requests do not accept it. The validator checks the requested aggregation and its input compatibility; it does not execute the aggregation. Execution belongs to a later deterministic analysis-execution layer.
+- `SUM`
+- `MEAN`
+- `MIN`
+- `MAX`
+- `COUNT`
 
-### Validation behavior
+Period comparison and variance requests require an explicit aggregation.
 
-The validator distinguishes two outcomes:
+There is no implicit `SUM` fallback.
 
-- **Fatal plan errors** — duplicate request IDs, missing or duplicated dependencies, dependency cycles, or an empty query result. A fatal error prevents execution of the plan.
-- **Skipped requests** — an individual request has invalid mappings, unavailable columns or periods, incompatible data types, missing required aggregation, untrusted contribution metadata, or incompatible operation dependencies. Independent valid requests may still be accepted.
+`COUNT` counts non-null values in the mapped measure column. The other aggregation types require a numeric measure.
 
-Accepted requests are returned in stable topological order so dependencies execute before their consumers. If a dependency is skipped, dependent requests are skipped as well.
+Aggregation metadata is validated against the operation that consumes it. The planner does not get to redefine the execution semantics.
 
-Contribution analysis requires trusted metadata identifying columns that represent category-level changes. This metadata must be supplied by the application, not asserted by the LLM plan. Root-cause analysis requires exactly one variance result and one contribution result. The root-cause analyzer checks whether the contribution total reconciles to the overall variance; it does not establish causal relationships.
+### Plan validation outcomes
 
-## Current integration boundary
+The validator distinguishes fatal plan errors from request-level failures.
 
-The planning contract and validator are implemented as standalone analytics components. They do not yet add planning or request-execution nodes to the LangGraph agent workflow. The existing result-analysis, visualization, evidence, and answer stages remain separate until the planning and execution contracts are tested and integrated in a later stage.
+**Fatal plan errors** include conditions such as:
 
-## Design principles
+- Duplicate request identifiers.
+- Missing or duplicated dependency references.
+- Dependency cycles.
+- Invalid plan-level conditions.
 
-- Deterministic calculations are preferred over LLM-generated numerical claims.
-- LLM proposals are validated against the actual query result and trusted application metadata.
-- Unsupported operations are skipped explicitly; missing aggregation is never silently defaulted.
-- Independent valid work is preserved when another request can safely be skipped.
-- Dependency ordering and failure propagation are deterministic.
-- Evidence and final explanations must remain grounded in computed results.
+A fatal error prevents execution of the plan.
+
+**Skipped requests** represent individual requests that cannot safely execute, for example:
+
+- Missing or unavailable columns.
+- Incompatible data types.
+- Unavailable period labels.
+- Missing required aggregation.
+- Invalid operation dependencies.
+- Missing trusted contribution metadata.
+
+Independent valid requests may still be accepted.
+
+Accepted requests are ordered deterministically so dependencies execute before dependent operations.
+
+---
+
+## Deterministic Analytics Execution
+
+`AnalyticsExecutor` executes only requests accepted by plan validation.
+
+The executor dispatches each request to its corresponding analytical component.
+
+Successful executions preserve:
+
+- Request identifier.
+- Analysis type.
+- Input mapping.
+- Dependency identifiers.
+- Deterministic result.
+
+Execution failures are represented as skipped analytical outcomes rather than being silently reported as successful results.
+
+If a dependency does not execute successfully, dependent requests are skipped.
+
+A fatal plan-validation error prevents analytical execution.
+
+### Root-cause interpretation
+
+Root-cause analysis reconciles a variance result with a contribution result.
+
+It is a mathematical contribution reconciliation. It does not prove that a category or business event caused the overall outcome.
+
+Generated explanations must preserve this distinction.
+
+---
+
+## Evidence Construction
+
+`EvidenceBuilder` converts available analytical outputs into a structured `Evidence` object.
+
+Evidence can include:
+
+- Row count and result columns.
+- Numeric summaries.
+- Category summaries.
+- Trend results.
+- Period comparisons.
+- Variance results.
+- Contribution results.
+- Segmentation results.
+- Root-cause reconciliation.
+- Analytics execution records.
+- Visualization metadata.
+- Skipped analytical requests.
+- Fatal plan-validation errors.
+
+Evidence is the factual input used by answer composition.
+
+Visualization metadata describes a chart configuration. It is not independent numerical evidence.
+
+### Evidence facts
+
+The fact registry in `facts.py` represents individual pieces of analytical evidence with explicit context.
+
+Depending on the fact type, context can include:
+
+- Fact identifier.
+- Fact source.
+- Fact type.
+- Value.
+- Metric.
+- Dimension.
+- Category.
+- Period.
+- Comparison role.
+- Analysis type.
+- Request identifier.
+- Dependency context.
+
+This prevents a numeric value from being treated as interchangeable with another value that happens to have the same magnitude.
+
+---
+
+## Answer Composition and Validation
+
+`AnswerComposer` generates a business-facing explanation using the supplied evidence.
+
+The answer instructions establish evidence as the source of factual claims.
+
+The composer is instructed not to invent:
+
+- Metrics.
+- Numerical values.
+- Period labels.
+- Categories.
+- Currency conversions.
+- Missing business context.
+- Causal explanations.
+
+### Answer validation
+
+`AnswerValidator` evaluates the generated answer against structured evidence.
+
+The validation layer includes checks for:
+
+- Numeric evidence matching.
+- Absolute versus percentage changes.
+- Currency notation.
+- Directional consistency.
+- Metric-aware context.
+- Unsupported numerical statements.
+- Causal-language constraints.
+
+Validation findings are reported separately. They do not silently rewrite the answer.
+
+---
+
+## Claim Context Extraction
+
+`claim_context.py` identifies candidate analytical claims in the generated answer.
+
+A candidate claim is evaluated with its surrounding analytical context rather than only its numeric value.
+
+Context may include:
+
+| Context field | Purpose |
+|---|---|
+| Metric | Identifies what is being measured |
+| Dimension | Identifies the analytical grouping |
+| Category | Identifies a specific category or segment |
+| Period | Identifies the relevant time context |
+| Comparison role | Distinguishes reference, current, first, or last values |
+| Analysis type | Identifies the type of analytical result |
+| Request ID | Distinguishes separate analytical operations |
+| Fact IDs | Links the claim to candidate evidence facts |
+| Source offsets | Preserve the claim's location in the original answer |
+
+The extractor also identifies cases where the context is insufficiently clear for an unambiguous association.
+
+---
+
+## Claim-Level Evidence Grounding
+
+`claim_grounding.py` validates extracted claim context against the canonical evidence fact registry.
+
+The validator produces structured grounding results.
+
+| Status | Interpretation |
+|---|---|
+| `GROUNDED` | Matching evidence supports the claim |
+| `UNSUPPORTED` | No suitable evidence supports the claim |
+| `AMBIGUOUS` | The claim cannot be matched to a sufficiently clear evidence context |
+
+The grounding result is distinct from the answer-validation result.
+
+This distinction is intentional:
+
+- Answer validation evaluates supported answer content and numerical consistency.
+- Claim grounding evaluates whether individual analytical claims can be associated with the correct evidence context.
+
+A claim-grounding result is a validation outcome, not proof that all possible semantic errors have been detected.
+
+---
+
+## End-to-End Analytics Flow
+
+```mermaid
+flowchart TD
+    A["Executed Query Result"] --> B["Result Analyzer"]
+    B --> C["Analytics Planner"]
+    C --> D["Analytics Plan Validator"]
+
+    D -->|Accepted requests| E["Analytics Executor"]
+    D -->|Skipped requests| F["Validation Outcomes"]
+    D -->|Fatal errors| G["Plan Failure"]
+
+    E --> H["Analytical Results"]
+    H --> I["Evidence Builder"]
+    F --> I
+    G --> I
+
+    I --> J["Evidence Fact Registry"]
+    J --> K["Answer Composer"]
+
+    K --> L["Answer Validator"]
+    K --> M["Claim Context Extractor"]
+
+    M --> N["Claim Grounding Validator"]
+    J --> N
+
+    L --> O["Validation Results"]
+    N --> O
+```
+
+## Design Principles
+
+1. Deterministic components own analytical calculations.
+2. LLM-generated plans are validated before execution.
+3. Aggregation semantics are explicit.
+4. Dependencies are validated and ordered deterministically.
+5. Skipped operations remain distinguishable from successful executions.
+6. Evidence preserves the context needed to interpret a finding.
+7. Numeric equality alone is not sufficient for claim grounding.
+8. Root-cause decomposition is not presented as proof of causality.
+9. Answer validation and claim grounding remain separately inspectable.
+
+## Testing
+
+Run analytics-related tests:
+
+```bash
+pytest tests/test_analytics_planner.py -q
+```
+
+```bash
+pytest tests/test_plan_validator.py -q
+```
+
+```bash
+pytest tests/test_evidence.py -q
+```
+
+```bash
+pytest tests/test_claim_context.py -q
+```
+
+```bash
+pytest tests/test_metric_level_answer_validation.py -q
+```
+
+Run the complete suite:
+
+```bash
+pytest -q
+```
+
+For the overall architecture, see the [root README](../../../../README.md).
