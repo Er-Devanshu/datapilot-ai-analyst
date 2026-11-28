@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,6 +8,10 @@ import pandas as pd
 from datapilot.agents.graph import build_datapilot_graph
 from datapilot.agents.state import DataPilotState
 from datapilot.analytics.answer_validation import AnswerValidationResult
+from datapilot.analytics.claim_grounding import (
+    ClaimGroundingResult,
+    ClaimGroundingValidator,
+)
 from datapilot.analytics.evidence import Evidence
 from datapilot.analytics.executor import AnalyticsExecutionResult
 from datapilot.analytics.planner import AnalyticsPlanningResult
@@ -55,12 +58,28 @@ class AgentResponse:
     # Deterministic validation of the generated answer.
     answer_validation: AnswerValidationResult | None = None
 
+    # Claim-level evidence grounding.
+    claim_grounding: ClaimGroundingResult | None = None
+
     @classmethod
     def from_state(
         cls,
         state: DataPilotState,
     ) -> AgentResponse:
         """Create a public response from internal agent state."""
+
+        answer = state.get("answer")
+        evidence = state.get("evidence")
+
+        claim_grounding = None
+
+        # Claim grounding is only meaningful when both the final answer
+        # and its canonical evidence are available.
+        if isinstance(answer, str) and isinstance(evidence, Evidence):
+            claim_grounding = ClaimGroundingValidator().validate(
+                answer=answer,
+                evidence=evidence,
+            )
 
         return cls(
             question=state.get(
@@ -79,8 +98,8 @@ class AgentResponse:
             ),
             analysis=state.get("analysis"),
             visualization=state.get("visualization"),
-            evidence=state.get("evidence"),
-            answer=state.get("answer"),
+            evidence=evidence,
+            answer=answer,
             error=state.get("error"),
             rendered_visualization=state.get(
                 "rendered_visualization"
@@ -107,6 +126,7 @@ class AgentResponse:
             answer_validation=state.get(
                 "answer_validation"
             ),
+            claim_grounding=claim_grounding,
         )
 
 
@@ -199,6 +219,7 @@ class DataPilotAgent:
                 error=str(exc),
                 rendered_visualization=None,
                 answer_validation=None,
+                claim_grounding=None,
             )
 
         return AgentResponse.from_state(result)
