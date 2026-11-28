@@ -15,6 +15,7 @@ from datapilot.analytics.period import (
 )
 from datapilot.analytics.planning import (
     AggregationType,
+    AnalysisInputMapping,
     AnalysisRequest,
     AnalysisType,
     AnalyticsPlanValidation,
@@ -55,6 +56,34 @@ class AnalysisExecution:
     request_id: str
     analysis_type: AnalysisType
     result: AnalysisOutput
+    inputs: AnalysisInputMapping | None = None
+    depends_on: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Validate preserved request metadata."""
+
+        if self.inputs is not None and not isinstance(
+            self.inputs,
+            AnalysisInputMapping,
+        ):
+            raise ValueError(
+                "Execution inputs must use AnalysisInputMapping or None."
+            )
+
+        if not isinstance(self.depends_on, tuple):
+            raise ValueError(
+                "Execution dependencies must be provided as a tuple."
+            )
+
+        if not all(
+            isinstance(dependency_id, str)
+            and dependency_id.strip()
+            for dependency_id in self.depends_on
+        ):
+            raise ValueError(
+                "Every execution dependency ID must be a "
+                "non-empty string."
+            )
 
 
 @dataclass(frozen=True)
@@ -185,6 +214,8 @@ class AnalyticsExecutor:
                 request_id=request.request_id,
                 analysis_type=request.analysis_type,
                 result=result,
+                inputs=request.inputs,
+                depends_on=request.depends_on,
             )
 
         executions = tuple(
