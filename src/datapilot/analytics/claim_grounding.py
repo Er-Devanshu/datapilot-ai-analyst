@@ -22,6 +22,14 @@ class ClaimGroundingStatus(StrEnum):
     AMBIGUOUS = "ambiguous"
 
 
+class ClaimGroundingAssessmentStatus(StrEnum):
+    """Overall assessment outcome for analytical claim grounding."""
+
+    NOT_ASSESSED = "not_assessed"
+    VALID = "valid"
+    INVALID = "invalid"
+
+
 @dataclass(frozen=True)
 class ClaimGroundingItem:
     """Grounding assessment and provenance for one extracted claim."""
@@ -35,17 +43,43 @@ class ClaimGroundingItem:
 
 @dataclass(frozen=True)
 class ClaimGroundingResult:
-    """Non-blocking grounding assessment for an answer's analytical claims."""
+    """Grounding assessment and claim-detection coverage for an answer."""
 
     claims: tuple[ClaimGroundingItem, ...]
 
     @property
-    def valid(self) -> bool:
-        """Return whether every extracted claim is grounded."""
+    def has_claims(self) -> bool:
+        """Return whether at least one analytical claim was identified."""
 
-        return all(
+        return bool(self.claims)
+
+    @property
+    def assessment_status(self) -> ClaimGroundingAssessmentStatus:
+        """Return the overall grounding assessment status."""
+
+        if not self.has_claims:
+            return ClaimGroundingAssessmentStatus.NOT_ASSESSED
+
+        if all(
             claim.status == ClaimGroundingStatus.GROUNDED
             for claim in self.claims
+        ):
+            return ClaimGroundingAssessmentStatus.VALID
+
+        return ClaimGroundingAssessmentStatus.INVALID
+
+    @property
+    def valid(self) -> bool:
+        """
+        Return whether at least one claim exists and every claim is grounded.
+
+        An answer without detected analytical claims is not considered
+        validated. Its assessment status is NOT_ASSESSED.
+        """
+
+        return (
+            self.assessment_status
+            == ClaimGroundingAssessmentStatus.VALID
         )
 
     @property
