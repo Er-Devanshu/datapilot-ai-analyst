@@ -14,6 +14,12 @@ from datapilot.evaluation.models import (
     EvaluationObservation,
     EvaluationReport,
 )
+from datapilot.evaluation.reporting import (
+    EvaluationDomainSummary,
+    EvaluationReportBuilder,
+    EvaluationReportSerializer,
+    EvaluationRunReport,
+)
 from datapilot.evaluation.runner import (
     EvaluationCaseRun,
     EvaluationRunResult,
@@ -29,10 +35,14 @@ __all__ = [
     "EvaluationCase",
     "EvaluationCaseResult",
     "EvaluationCaseRun",
+    "EvaluationDomainSummary",
     "EvaluationExpectation",
     "EvaluationMetricScore",
     "EvaluationObservation",
     "EvaluationReport",
+    "EvaluationReportBuilder",
+    "EvaluationReportSerializer",
+    "EvaluationRunReport",
     "EvaluationRunResult",
     "EvaluationRunner",
     "EvidenceEvaluator",
