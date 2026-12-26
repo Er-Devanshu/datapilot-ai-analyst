@@ -1,5 +1,11 @@
 """Evaluation models and utilities for DataPilot."""
 
+from datapilot.evaluation.datasets import (
+    BENCHMARK_DATASET_NAME,
+    BENCHMARK_DATASET_VERSION,
+    EvaluationDataset,
+    load_core_benchmark,
+)
 from datapilot.evaluation.evaluators import (
     AnalyticsEvaluator,
     AnswerEvaluator,
@@ -31,10 +37,13 @@ from datapilot.evaluation.scoring import DeterministicScorer
 __all__ = [
     "AnalyticsEvaluator",
     "AnswerEvaluator",
+    "BENCHMARK_DATASET_NAME",
+    "BENCHMARK_DATASET_VERSION",
     "DeterministicScorer",
     "EvaluationCase",
     "EvaluationCaseResult",
     "EvaluationCaseRun",
+    "EvaluationDataset",
     "EvaluationDomainSummary",
     "EvaluationExpectation",
     "EvaluationMetricScore",
@@ -48,4 +57,5 @@ __all__ = [
     "EvidenceEvaluator",
     "RecordedEvaluationObservation",
     "SQLEvaluator",
+    "load_core_benchmark",
 ]
