@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+import pytest
 
 from datapilot.sql.validator import SQLValidator
 
@@ -81,6 +84,291 @@ def test_unauthorized_column_is_rejected() -> None:
     assert result.valid is False
     assert any(
         "columns" in error.lower()
+        for error in result.errors
+    )
+
+
+def test_unqualified_unique_column_is_allowed() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT region
+        FROM fact_sales AS s
+        JOIN dim_location AS d
+            ON s.location_key = d.location_key
+        """,
+        allowed_tables={
+            "fact_sales",
+            "dim_location",
+        },
+        allowed_columns={
+            "fact_sales": {
+                "location_key",
+                "net_amount",
+            },
+            "dim_location": {
+                "location_key",
+                "region",
+            },
+        },
+    )
+
+    assert result.valid is True
+
+
+def test_unqualified_ambiguous_column_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT customer_id
+        FROM fact_sales AS s
+        JOIN dim_customer AS c
+            ON s.customer_id = c.customer_id
+        """,
+        allowed_tables={
+            "fact_sales",
+            "dim_customer",
+        },
+        allowed_columns={
+            "fact_sales": {
+                "customer_id",
+                "net_amount",
+            },
+            "dim_customer": {
+                "customer_id",
+                "customer_name",
+            },
+        },
+    )
+
+    assert result.valid is False
+    assert any(
+        "Ambiguous columns" in error
+        for error in result.errors
+    )
+
+
+def test_qualified_columns_resolve_correctly_in_join() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT
+            s.customer_id,
+            c.customer_name
+        FROM fact_sales AS s
+        JOIN dim_customer AS c
+            ON s.customer_id = c.customer_id
+        """,
+        allowed_tables={
+            "fact_sales",
+            "dim_customer",
+        },
+        allowed_columns={
+            "fact_sales": {
+                "customer_id",
+                "net_amount",
+            },
+            "dim_customer": {
+                "customer_id",
+                "customer_name",
+            },
+        },
+    )
+
+    assert result.valid is True
+
+
+def test_schema_qualified_table_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        "SELECT * FROM secret_schema.fact_sales",
+        allowed_tables={"fact_sales"},
+    )
+
+    assert result.valid is False
+    assert any(
+        "Unauthorized tables" in error
+        for error in result.errors
+    )
+
+
+def test_catalog_qualified_table_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        "SELECT * FROM external_catalog.main.fact_sales",
+        allowed_tables={"fact_sales"},
+    )
+
+    assert result.valid is False
+
+
+def test_authorized_cte_is_allowed() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        WITH sales_summary AS (
+            SELECT
+                region AS area,
+                SUM(net_amount) AS revenue
+            FROM fact_sales
+            GROUP BY region
+        )
+        SELECT
+            sales_summary.area,
+            sales_summary.revenue
+        FROM sales_summary
+        """,
+        allowed_tables={"fact_sales"},
+        allowed_columns={
+            "fact_sales": {
+                "region",
+                "net_amount",
+            }
+        },
+    )
+
+    assert result.valid is True
+
+
+def test_unauthorized_table_inside_cte_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        WITH sales_summary AS (
+            SELECT *
+            FROM secret_table
+        )
+        SELECT *
+        FROM sales_summary
+        """,
+        allowed_tables={"fact_sales"},
+    )
+
+    assert result.valid is False
+    assert any(
+        "Unauthorized tables" in error
+        for error in result.errors
+    )
+
+
+def test_unknown_cte_output_column_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        WITH sales_summary AS (
+            SELECT region AS area
+            FROM fact_sales
+        )
+        SELECT sales_summary.password
+        FROM sales_summary
+        """,
+        allowed_tables={"fact_sales"},
+        allowed_columns={
+            "fact_sales": {
+                "region",
+                "net_amount",
+            }
+        },
+    )
+
+    assert result.valid is False
+
+
+def test_derived_table_with_known_columns_is_allowed() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT derived.area
+        FROM (
+            SELECT region AS area
+            FROM fact_sales
+        ) AS derived
+        """,
+        allowed_tables={"fact_sales"},
+        allowed_columns={
+            "fact_sales": {
+                "region",
+                "net_amount",
+            }
+        },
+    )
+
+    assert result.valid is True
+
+
+def test_duplicate_table_alias_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT s.net_amount
+        FROM fact_sales AS s
+        JOIN dim_location AS s
+            ON s.location_key = s.location_key
+        """,
+        allowed_tables={
+            "fact_sales",
+            "dim_location",
+        },
+        allowed_columns={
+            "fact_sales": {
+                "net_amount",
+                "location_key",
+            },
+            "dim_location": {
+                "location_key",
+                "region",
+            },
+        },
+    )
+
+    assert result.valid is False
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM read_csv_auto('data.csv')",
+        "SELECT * FROM read_parquet('data.parquet')",
+        "SELECT * FROM read_json_auto('data.json')",
+    ],
+)
+def test_external_table_functions_are_rejected(
+    sql: str,
+) -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        sql,
+        allowed_tables={"fact_sales"},
+    )
+
+    assert result.valid is False
+
+
+def test_external_file_reading_function_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(
+        """
+        SELECT read_text('/etc/passwd')
+        FROM fact_sales
+        """,
+        allowed_tables={"fact_sales"},
+    )
+
+    assert result.valid is False
+    assert any(
+        "External-access" in error
         for error in result.errors
     )
 
@@ -223,3 +511,15 @@ def test_empty_sql_is_rejected() -> None:
     result = validator.validate("")
 
     assert result.valid is False
+
+
+def test_non_string_sql_is_rejected() -> None:
+    validator = SQLValidator()
+
+    result = validator.validate(None)
+
+    assert result.valid is False
+    assert any(
+        "must be a string" in error
+        for error in result.errors
+    )
